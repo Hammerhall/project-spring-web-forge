@@ -2,6 +2,8 @@ package io.hammerhall.springweb.core.sup;
 
 import io.hammerhall.springweb.core.CallLog;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicLong;
@@ -22,6 +24,7 @@ public final class NpsSurvey {
     private record Answer(String brand, int score) {}
 
     private final List<Answer> answers = new CopyOnWriteArrayList<>();
+    private final List<String> comments = new CopyOnWriteArrayList<>();
     private final AtomicLong ids = new AtomicLong(1);
     private final CallLog log;
     private final SupportClock clock;
@@ -38,12 +41,19 @@ public final class NpsSurvey {
     public synchronized NpsReceipt answer(String client, String brand, int score, String comment) {
         log.add("answer " + client + " " + brand + " " + score);
         answers.add(new Answer(brand, score));
+        comments.add(comment);
         List<Answer> ofBrand = answers.stream().filter(a -> a.brand().equals(brand)).toList();
         long promoters = ofBrand.stream().filter(a -> group(a.score()) == NpsGroup.PROMOTER).count();
         long detractors = ofBrand.stream().filter(a -> group(a.score()) == NpsGroup.DETRACTOR).count();
         int nps = (int) Math.round(100.0 * (promoters - detractors) / ofBrand.size());
         return new NpsReceipt(ids.getAndIncrement(), client, brand, score, group(score), ofBrand.size(), nps, clock.now());
     }
+
+    /**
+     * Для проверки: комментарии ответов, принятых через {@link #answer}, по порядку приёма — как пришли, пустые и
+     * {@code null} тоже (у прежних ответов из {@link #put} комментариев нет). В журнал не пишется.
+     */
+    public List<String> comments() { return Collections.unmodifiableList(new ArrayList<>(comments)); }
 
     private static NpsGroup group(int score) {
         if (score >= 9) return NpsGroup.PROMOTER;
