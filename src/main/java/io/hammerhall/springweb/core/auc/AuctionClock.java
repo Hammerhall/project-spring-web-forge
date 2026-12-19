@@ -5,7 +5,7 @@ import java.time.ZoneId;
 
 /**
  * Часы дома. В проверке — заданное время: {@link #fixed} стоят, {@link ManualClock} двигает проверка.
- * Пояс дома — {@link #zone()}: по нему считаются календарные дни, полночь и даты торгов.
+ * Пояс дома — {@link #zone()}.
  */
 public interface AuctionClock {
 
