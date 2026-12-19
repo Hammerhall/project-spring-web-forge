@@ -22,8 +22,15 @@ public final class PriceAlerts {
 
     public PriceAlerts(CallLog log, Clock clock) { this.log = log; this.clock = clock; }
 
-    /** Для проверки: положить подписку как есть. */
-    public synchronized PriceAlerts put(PriceAlert a) { alerts.put(a.id(), a); return this; }
+    /**
+     * Для проверки: положить подписку как есть. Следующий номер новой подписки — выше положенной: подписка с номером
+     * 230 сдвигает новые на 231, с номером ниже 201 — ничего не меняет.
+     */
+    public synchronized PriceAlerts put(PriceAlert a) {
+        alerts.put(a.id(), a);
+        ids.accumulateAndGet(a.id() + 1, Math::max);
+        return this;
+    }
 
     /** Все подписки по номеру. Журнал: {@code alerts}. */
     public synchronized List<PriceAlert> all() {
