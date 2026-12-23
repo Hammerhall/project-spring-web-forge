@@ -5,6 +5,8 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequestWrapper;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
@@ -16,6 +18,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
+import org.springframework.web.util.UrlPathHelper;
 
 /**
  * Помощник закрытых тестов веб-кузни: поднимает Spring MVC из вложенных классов задачи
@@ -57,7 +60,25 @@ public final class WebTask implements AutoCloseable {
     private WebTask(AnnotationConfigWebApplicationContext context, ClassLoader solution) {
         this.context = context;
         this.solution = solution;
-        this.mvc = MockMvcTester.from(context, builder -> builder.addFilters(new SolutionLoaderFilter(solution)).build());
+        this.mvc = MockMvcTester.from(context, builder -> builder
+                .addFilters(serverPaths()).addFilters(new SolutionLoaderFilter(solution)).build());
+    }
+
+    /**
+     * Путь запроса — как у сервера, где {@code DispatcherServlet} стоит на «/»: {@code getServletPath()} — путь целиком,
+     * {@code getPathInfo()} — {@code null}. {@code MockMvc} кладёт их наоборот, и верный фильтр с {@code getServletPath()}
+     * в проверке не узнавал бы свои адреса.
+     */
+    public static Filter serverPaths() {
+        return (request, response, chain) -> chain.doFilter(new HttpServletRequestWrapper((HttpServletRequest) request) {
+            @Override
+            public String getServletPath() {
+                return UrlPathHelper.defaultInstance.getPathWithinApplication((HttpServletRequest) getRequest());
+            }
+
+            @Override
+            public String getPathInfo() { return null; }
+        }, response);
     }
 
     /** Загрузчик потока = загрузчик решения на время одного запроса. */
